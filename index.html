@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>UK Residence Calculator</title>
+
+<!-- iOS "Add to Home Screen" behaviour -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="UK Residence">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1e3a5f">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: { sans: ['Inter', 'sans-serif'] },
+        colors: {
+          ink:   '#1e293b',
+          slate: { 850: '#172033' },
+          brand: { 50:'#eef4fb',100:'#dbe9f6',200:'#b7d3ed',300:'#8fb9e1',400:'#5f97cf',
+                   500:'#3d78b8',600:'#2c5c93',700:'#234a78',800:'#1e3a5f',900:'#152a45' }
+        }
+      }
+    }
+  }
+</script>
+<style>
+  html, body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+  input[type="date"] { min-height: 42px; }
+  .no-spinner::-webkit-outer-spin-button, .no-spinner::-webkit-inner-spin-button { -webkit-appearance: none; margin:0; }
+  @supports (-webkit-touch-callout: none) {
+    body { padding-bottom: env(safe-area-inset-bottom); }
+  }
+</style>
+</head>
+
+<body class="bg-slate-50 text-ink min-h-screen pb-12">
+
+  <!-- Header -->
+  <header class="bg-brand-800 text-white sticky top-0 z-10 shadow-md">
+    <div class="max-w-2xl mx-auto px-4 py-4">
+      <h1 class="text-lg font-semibold tracking-tight">UK Continuous Residence Calculator</h1>
+      <p class="text-brand-200 text-xs mt-0.5">ILR &amp; British Citizenship &middot; Home Office day-counting rules</p>
+    </div>
+  </header>
+
+  <main class="max-w-2xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- Disclaimer -->
+    <div class="bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-lg px-3 py-2.5 leading-relaxed">
+      This tool is for personal planning only and is not legal advice. Always confirm your position against the current Home Office guidance or with a qualified adviser before relying on these figures for an application.
+    </div>
+
+    <!-- Visa info card -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+      <h2 class="font-semibold text-brand-900 mb-3">Visa details</h2>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Start date of BN(O) visa</label>
+          <input type="date" id="visaStart" class="w-full rounded-lg border-slate-300 text-sm focus:ring-brand-500 focus:border-brand-500">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">End date of BN(O) visa</label>
+          <input type="date" id="visaEnd" class="w-full rounded-lg border-slate-300 text-sm focus:ring-brand-500 focus:border-brand-500">
+        </div>
+      </div>
+      <p id="ilrEligibleNote" class="text-xs text-slate-500 mt-3"></p>
+    </section>
+
+    <!-- Mode switch -->
+    <div class="grid grid-cols-2 gap-2 bg-slate-100 rounded-xl p-1">
+      <button id="modeIlrBtn" class="rounded-lg py-2 text-sm font-medium transition-colors">ILR calculator</button>
+      <button id="modeCitBtn" class="rounded-lg py-2 text-sm font-medium transition-colors">Citizenship calculator</button>
+    </div>
+
+    <!-- ===================== ILR SECTION ===================== -->
+    <section id="ilrSection" class="space-y-5">
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h2 class="font-semibold text-brand-900 mb-1">12-month window check</h2>
+        <p class="text-sm text-slate-600 mb-4">Enter any 12-month period below to calculate whether you have been outside of the UK for more than 180 days in that period.</p>
+
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Period start date</label>
+            <input type="date" id="periodStart" class="w-full rounded-lg border-slate-300 text-sm focus:ring-brand-500 focus:border-brand-500">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Period end date</label>
+            <input type="date" id="periodEnd" class="w-full rounded-lg border-slate-300 text-sm focus:ring-brand-500 focus:border-brand-500">
+          </div>
+        </div>
+
+        <h3 class="text-sm font-medium text-slate-700 mb-2">Trips outside the UK during this period</h3>
+        <div id="ilrTripRows" class="space-y-2"></div>
+
+        <div class="flex gap-2 mt-4">
+          <button id="ilrCalcBtn" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg py-2.5 transition-colors">Calculate this period</button>
+          <button id="ilrSaveBtn" class="flex-1 bg-brand-50 hover:bg-brand-100 text-brand-800 text-sm font-medium rounded-lg py-2.5 border border-brand-200 transition-colors">Save period</button>
+        </div>
+
+        <div id="ilrResult" class="mt-4 hidden rounded-xl px-4 py-3 border text-sm"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-semibold text-brand-900">Saved periods</h2>
+          <span class="text-xs text-slate-400">used in the citizenship 450-day total</span>
+        </div>
+        <p id="ilrEmptyNote" class="text-sm text-slate-400">No periods saved yet.</p>
+        <div id="ilrSavedList" class="space-y-2"></div>
+      </div>
+
+    </section>
+
+    <!-- ===================== CITIZENSHIP SECTION ===================== -->
+    <section id="citSection" class="space-y-5 hidden">
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h2 class="font-semibold text-brand-900 mb-3">Eligibility dates</h2>
+
+        <label class="block text-xs font-medium text-slate-600 mb-1">Date you obtained (or expect to obtain) ILR</label>
+        <input type="date" id="ilrGrantDate" class="w-full rounded-lg border-slate-300 text-sm focus:ring-brand-500 focus:border-brand-500 mb-1">
+        <p class="text-xs text-slate-400 mb-4">Leave blank to assume 5 years after your visa start date.</p>
+
+        <label class="block text-xs font-medium text-slate-600 mb-1">Intended date of citizenship application</label>
+        <input type="date" id="applyDate" class="w-full rounded-lg border-slate-300 text-sm focus:ring-brand-500 focus:border-brand-500 mb-1">
+        <p class="text-xs text-slate-400 mb-4">You become eligible to apply one year after obtaining ILR. Defaults to ILR date + 1 year &mdash; edit if you plan to apply later.</p>
+
+        <label class="block text-xs font-medium text-slate-600 mb-1">Assumed start of the 5-year residence period</label>
+        <input type="date" id="windowStart" class="w-full rounded-lg border-slate-300 text-sm focus:ring-brand-500 focus:border-brand-500 mb-1">
+        <p class="text-xs text-slate-400">Defaults to (application date &minus; 5 years). The residence rule looks at the 5 years immediately before you submit your application.</p>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h2 class="font-semibold text-brand-900 mb-1">Additional trips</h2>
+        <p class="text-sm text-slate-600 mb-4">Trips outside the UK from obtaining ILR through to submitting your citizenship application. Trips already saved in the ILR calculator are included automatically below &mdash; only add ones not already logged there.</p>
+
+        <div id="citTripRows" class="space-y-2"></div>
+
+        <button id="citCalcBtn" class="w-full mt-4 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg py-2.5 transition-colors">Calculate 450-day total</button>
+
+        <div id="citResult" class="mt-4 hidden rounded-xl px-4 py-3 border text-sm"></div>
+        <div id="citBreakdown" class="mt-3 text-xs text-slate-500 space-y-1"></div>
+      </div>
+
+    </section>
+
+    <button id="resetBtn" class="w-full text-xs text-slate-400 underline py-4">Clear all saved data on this device</button>
+
+  </main>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- date helpers (all in UTC day-granularity) ---------- */
+  function parseDate(str){
+    if(!str) return null;
+    const parts = str.split('-').map(Number);
+    if(parts.length !== 3 || parts.some(isNaN)) return null;
+    return new Date(Date.UTC(parts[0], parts[1]-1, parts[2]));
+  }
+  function fmtInput(d){
+    if(!d) return '';
+    return d.toISOString().slice(0,10);
+  }
+  function fmtNice(d){
+    if(!d) return '\u2014';
+    return d.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric', timeZone:'UTC' });
+  }
+  function addDays(d, n){ return new Date(d.getTime() + n*86400000); }
+  function addYears(d, n){ const r = new Date(d.getTime()); r.setUTCFullYear(r.getUTCFullYear()+n); return r; }
+  function dayDiff(a, b){ return Math.round((b.getTime() - a.getTime())/86400000); }
+
+  // Departure day and arrival day both count as "in the UK".
+  // Days strictly between them count as outside the UK.
+  // Returns the number of those days that fall inside [winStart, winEnd] (inclusive).
+  function outsideDaysInWindow(dep, arr, winStart, winEnd){
+    if(!dep || !arr || !winStart || !winEnd) return 0;
+    if(arr <= dep) return 0;
+    const outStart = addDays(dep, 1);
+    const outEnd = addDays(arr, -1);
+    if(outEnd < outStart) return 0;
+    const s = outStart > winStart ? outStart : winStart;
+    const e = outEnd < winEnd ? outEnd : winEnd;
+    if(e < s) return 0;
+    return dayDiff(s, e) + 1;
+  }
+
+  /* ---------- persistence ---------- */
+  const STORAGE_KEY = 'ukResidenceCalc.v1';
+  function defaultState(){
+    return {
+      mode: 'ilr',
+      visaStart: '', visaEnd: '',
+      periodStart: '', periodEnd: '',
+      ilrTrips: [['',''],['',''],['',''],['',''],['',''],['','']],
+      savedPeriods: [], // {id, periodStart, periodEnd, trips:[[dep,arr]...], total}
+      ilrGrantDate: '', applyDate: '', windowStart: '',
+      citTrips: [['',''],['',''],['',''],['',''],['',''],['','']]
+    };
+  }
+  let state = loadState();
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return Object.assign(defaultState(), parsed);
+    }catch(e){ return defaultState(); }
+  }
+  function saveState(){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){ /* storage unavailable */ }
+  }
+
+  /* ---------- trip row rendering ---------- */
+  function renderTripRows(containerId, trips, onChange){
+    const container = document.getElementById(containerId);
+    container.innerHTML = '';
+    trips.forEach((trip, i) => {
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-[auto_1fr_1fr] items-center gap-2';
+      row.innerHTML = `
+        <span class="text-xs text-slate-400 w-12">Trip ${i+1}</span>
+        <input type="date" data-i="${i}" data-f="0" class="dep w-full rounded-lg border-slate-300 text-xs focus:ring-brand-500 focus:border-brand-500" value="${trip[0]}" placeholder="Leave UK">
+        <input type="date" data-i="${i}" data-f="1" class="arr w-full rounded-lg border-slate-300 text-xs focus:ring-brand-500 focus:border-brand-500" value="${trip[1]}" placeholder="Return">
+      `;
+      container.appendChild(row);
+    });
+    container.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const i = Number(inp.dataset.i), f = Number(inp.dataset.f);
+        trips[i][f] = inp.value;
+        onChange();
+      });
+    });
+  }
+
+  /* ---------- mode switching ---------- */
+  const ilrSection = document.getElementById('ilrSection');
+  const citSection = document.getElementById('citSection');
+  const modeIlrBtn = document.getElementById('modeIlrBtn');
+  const modeCitBtn = document.getElementById('modeCitBtn');
+  function applyMode(){
+    const isIlr = state.mode === 'ilr';
+    ilrSection.classList.toggle('hidden', !isIlr);
+    citSection.classList.toggle('hidden', isIlr);
+    modeIlrBtn.className = 'rounded-lg py-2 text-sm font-medium transition-colors ' +
+      (isIlr ? 'bg-brand-700 text-white shadow' : 'text-slate-500');
+    modeCitBtn.className = 'rounded-lg py-2 text-sm font-medium transition-colors ' +
+      (!isIlr ? 'bg-brand-700 text-white shadow' : 'text-slate-500');
+  }
+  modeIlrBtn.addEventListener('click', () => { state.mode = 'ilr'; applyMode(); saveState(); });
+  modeCitBtn.addEventListener('click', () => { state.mode = 'cit'; applyMode(); saveState(); });
+
+  /* ---------- visa info ---------- */
+  const visaStartEl = document.getElementById('visaStart');
+  const visaEndEl = document.getElementById('visaEnd');
+  const ilrEligibleNote = document.getElementById('ilrEligibleNote');
+  function refreshVisaNote(){
+    const vs = parseDate(state.visaStart);
+    if(vs){
+      ilrEligibleNote.textContent = 'The 5-year period for ILR runs from your visa start date \u2014 estimated earliest ILR application date: ' + fmtNice(addYears(vs,5)) + '.';
+    } else {
+      ilrEligibleNote.textContent = '';
+    }
+  }
+  visaStartEl.addEventListener('change', () => { state.visaStart = visaStartEl.value; refreshVisaNote(); saveState(); });
+  visaEndEl.addEventListener('change', () => { state.visaEnd = visaEndEl.value; saveState(); });
+
+  /* ---------- ILR section ---------- */
+  const periodStartEl = document.getElementById('periodStart');
+  const periodEndEl = document.getElementById('periodEnd');
+  const ilrResult = document.getElementById('ilrResult');
+  const ilrSavedList = document.getElementById('ilrSavedList');
+  const ilrEmptyNote = document.getElementById('ilrEmptyNote');
+
+  periodStartEl.addEventListener('change', () => {
+    state.periodStart = periodStartEl.value;
+    if(state.periodStart && !state.periodEnd){
+      const s = parseDate(state.periodStart);
+      state.periodEnd = fmtInput(addDays(addYears(s,1), -1));
+      periodEndEl.value = state.periodEnd;
+    }
+    saveState();
+  });
+  periodEndEl.addEventListener('change', () => { state.periodEnd = periodEndEl.value; saveState(); });
+
+  function renderIlrTrips(){
+    renderTripRows('ilrTripRows', state.ilrTrips, saveState);
+  }
+
+  function calcIlrPeriod(){
+    const ps = parseDate(state.periodStart);
+    const pe = parseDate(state.periodEnd);
+    if(!ps || !pe || pe < ps){
+      ilrResult.className = 'mt-4 rounded-xl px-4 py-3 border text-sm bg-slate-50 border-slate-200 text-slate-600';
+      ilrResult.textContent = 'Enter a valid period start and end date first.';
+      ilrResult.classList.remove('hidden');
+      return null;
+    }
+    let total = 0;
+    state.ilrTrips.forEach(t => {
+      const d = parseDate(t[0]), a = parseDate(t[1]);
+      if(d && a) total += outsideDaysInWindow(d, a, ps, pe);
+    });
+    const pass = total <= 180;
+    ilrResult.className = 'mt-4 rounded-xl px-4 py-3 border text-sm ' +
+      (pass ? 'bg-green-50 border-green-300 text-green-800' : 'bg-red-50 border-red-300 text-red-800');
+    ilrResult.innerHTML = `Outside the UK for <strong>${total} day${total===1?'':'s'}</strong> between ${fmtNice(ps)} and ${fmtNice(pe)}.<br>` +
+      (pass ? 'Within the 180-day limit for this 12-month period.' : 'This exceeds the 180-day limit for this 12-month period.');
+    ilrResult.classList.remove('hidden');
+    return total;
+  }
+
+  function renderSavedPeriods(){
+    ilrSavedList.innerHTML = '';
+    ilrEmptyNote.classList.toggle('hidden', state.savedPeriods.length > 0);
+    state.savedPeriods.forEach(p => {
+      const pass = p.total <= 180;
+      const row = document.createElement('div');
+      row.className = 'flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2';
+      row.innerHTML = `
+        <div class="text-xs">
+          <div class="font-medium text-slate-700">${fmtNice(parseDate(p.periodStart))} &ndash; ${fmtNice(parseDate(p.periodEnd))}</div>
+          <div class="${pass ? 'text-green-600' : 'text-red-600'}">${p.total} days outside &middot; ${pass ? 'pass' : 'fail'}</div>
+        </div>
+        <button data-id="${p.id}" class="del-period text-slate-400 hover:text-red-500 text-xs px-2 py-1">Remove</button>
+      `;
+      ilrSavedList.appendChild(row);
+    });
+    ilrSavedList.querySelectorAll('.del-period').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.savedPeriods = state.savedPeriods.filter(p => p.id !== btn.dataset.id);
+        renderSavedPeriods();
+        saveState();
+      });
+    });
+  }
+
+  document.getElementById('ilrCalcBtn').addEventListener('click', calcIlrPeriod);
+  document.getElementById('ilrSaveBtn').addEventListener('click', () => {
+    const total = calcIlrPeriod();
+    if(total === null) return;
+    state.savedPeriods.push({
+      id: 'p' + Date.now(),
+      periodStart: state.periodStart,
+      periodEnd: state.periodEnd,
+      trips: state.ilrTrips.filter(t => t[0] && t[1]),
+      total
+    });
+    renderSavedPeriods();
+    saveState();
+  });
+
+  /* ---------- Citizenship section ---------- */
+  const ilrGrantDateEl = document.getElementById('ilrGrantDate');
+  const applyDateEl = document.getElementById('applyDate');
+  const windowStartEl = document.getElementById('windowStart');
+  const citResult = document.getElementById('citResult');
+  const citBreakdown = document.getElementById('citBreakdown');
+
+  function effectiveIlrGrantDate(){
+    if(state.ilrGrantDate) return parseDate(state.ilrGrantDate);
+    const vs = parseDate(state.visaStart);
+    return vs ? addYears(vs, 5) : null;
+  }
+
+  ilrGrantDateEl.addEventListener('change', () => {
+    state.ilrGrantDate = ilrGrantDateEl.value;
+    if(!state.applyDate){
+      const g = effectiveIlrGrantDate();
+      if(g){ state.applyDate = fmtInput(addYears(g,1)); applyDateEl.value = state.applyDate; }
+    }
+    refreshWindowDefault();
+    saveState();
+  });
+  applyDateEl.addEventListener('change', () => {
+    state.applyDate = applyDateEl.value;
+    refreshWindowDefault();
+    saveState();
+  });
+  windowStartEl.addEventListener('change', () => { state.windowStart = windowStartEl.value; saveState(); });
+
+  function refreshWindowDefault(){
+    if(!state.windowStart && state.applyDate){
+      const ad = parseDate(state.applyDate);
+      if(ad){ state.windowStart = fmtInput(addYears(ad, -5)); windowStartEl.value = state.windowStart; }
+    }
+  }
+
+  function renderCitTrips(){
+    renderTripRows('citTripRows', state.citTrips, saveState);
+  }
+
+  function calcCitizenship(){
+    const ws = parseDate(state.windowStart);
+    const ad = parseDate(state.applyDate);
+    if(!ws || !ad || ad < ws){
+      citResult.className = 'mt-4 rounded-xl px-4 py-3 border text-sm bg-slate-50 border-slate-200 text-slate-600';
+      citResult.textContent = 'Enter a valid 5-year window start and application date first.';
+      citResult.classList.remove('hidden');
+      citBreakdown.innerHTML = '';
+      return;
+    }
+
+    // De-duplicate trips coming from saved ILR periods, then add citizenship-only trips.
+    const seen = new Set();
+    let fromIlr = 0, fromNew = 0;
+
+    state.savedPeriods.forEach(p => {
+      p.trips.forEach(t => {
+        const key = t[0] + '|' + t[1];
+        if(seen.has(key)) return;
+        seen.add(key);
+        const d = parseDate(t[0]), a = parseDate(t[1]);
+        if(d && a) fromIlr += outsideDaysInWindow(d, a, ws, ad);
+      });
+    });
+
+    state.citTrips.forEach(t => {
+      if(!t[0] || !t[1]) return;
+      const key = t[0] + '|' + t[1];
+      if(seen.has(key)) return;
+      seen.add(key);
+      const d = parseDate(t[0]), a = parseDate(t[1]);
+      if(d && a) fromNew += outsideDaysInWindow(d, a, ws, ad);
+    });
+
+    const total = fromIlr + fromNew;
+    const pass = total <= 450;
+
+    citResult.className = 'mt-4 rounded-xl px-4 py-3 border text-sm ' +
+      (pass ? 'bg-green-50 border-green-300 text-green-800' : 'bg-red-50 border-red-300 text-red-800');
+    citResult.innerHTML = `Outside the UK for <strong>${total} day${total===1?'':'s'}</strong> between ${fmtNice(ws)} and ${fmtNice(ad)}.<br>` +
+      (pass ? 'Within the 450-day limit for the 5 years before application.' : 'This exceeds the 450-day limit for the 5 years before application.');
+    citResult.classList.remove('hidden');
+
+    citBreakdown.innerHTML = `
+      <div>From trips logged in the ILR calculator (within this window): ${fromIlr} days</div>
+      <div>From new trips entered above: ${fromNew} days</div>
+    `;
+  }
+
+  document.getElementById('citCalcBtn').addEventListener('click', calcCitizenship);
+
+  /* ---------- reset ---------- */
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if(!confirm('This clears every saved date and trip on this device. Continue?')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    state = defaultState();
+    hydrateForm();
+  });
+
+  /* ---------- hydrate form from state on load ---------- */
+  function hydrateForm(){
+    visaStartEl.value = state.visaStart;
+    visaEndEl.value = state.visaEnd;
+    periodStartEl.value = state.periodStart;
+    periodEndEl.value = state.periodEnd;
+    ilrGrantDateEl.value = state.ilrGrantDate;
+    applyDateEl.value = state.applyDate;
+    windowStartEl.value = state.windowStart;
+
+    renderIlrTrips();
+    renderCitTrips();
+    renderSavedPeriods();
+    refreshVisaNote();
+    applyMode();
+
+    ilrResult.classList.add('hidden');
+    citResult.classList.add('hidden');
+    citBreakdown.innerHTML = '';
+  }
+
+  hydrateForm();
+})();
+</script>
+
+</body>
+</html>
